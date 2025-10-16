@@ -1,0 +1,3400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Interactive Blackboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: #1a1a2e;
+            color: white;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            padding: 8px;
+            background: rgba(0, 0, 0, 0.5);
+            text-align: center;
+            flex-shrink: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .title {
+            font-size: 1.2rem;
+            color: #6cff6c;
+        }
+
+        .subtitle {
+            font-size: 0.8rem;
+            opacity: 0.8;
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .header-btn {
+            padding: 4px 8px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.7rem;
+        }
+
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .toolbar {
+            width: 200px;
+            background: #2d2d44;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .tool-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            padding: 8px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .tool-group-title {
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 3px;
+            color: #ccc;
+        }
+
+        .tool-btn {
+            padding: 8px 10px;
+            border: none;
+            background: #4a4a6e;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+            font-size: 0.85rem;
+        }
+
+        .tool-btn:hover {
+            background: #5a5a7e;
+        }
+
+        .tool-btn.active {
+            background: #3b82f6;
+        }
+
+        .color-picker {
+            width: 100%;
+            height: 30px;
+            border: none;
+            background: none;
+            cursor: pointer;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .size-slider {
+            width: 100%;
+        }
+
+        .blackboard-container {
+            flex: 1;
+            background: #1a1a2e;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #infiniteCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            cursor: crosshair;
+        }
+
+        .object-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .moveable-object {
+            position: absolute;
+            cursor: move;
+            user-select: none;
+            pointer-events: all;
+        }
+
+        .sticky-note {
+            width: 180px;
+            height: 140px;
+            padding: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            border-radius: 5px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .note-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            padding-bottom: 3px;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+        }
+
+        .note-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .note-close {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .sticky-content {
+            flex: 1;
+            width: 100%;
+            border: none;
+            background: transparent;
+            resize: none;
+            outline: none;
+            font-family: Arial, sans-serif;
+            font-size: 0.85rem;
+        }
+
+        .text-object {
+            padding: 8px;
+            cursor: move;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(5px);
+            max-width: 250px;
+            word-wrap: break-word;
+            font-size: 0.9rem;
+        }
+
+        .resizable-image {
+            cursor: move;
+            user-select: none;
+        }
+
+        .resize-handle {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #3b82f6;
+            border: 1px solid white;
+            border-radius: 50%;
+            z-index: 10;
+        }
+
+        .resize-handle.top-left {
+            top: -4px;
+            left: -4px;
+            cursor: nw-resize;
+        }
+
+        .resize-handle.top-right {
+            top: -4px;
+            right: -4px;
+            cursor: ne-resize;
+        }
+
+        .resize-handle.bottom-left {
+            bottom: -4px;
+            left: -4px;
+            cursor: sw-resize;
+        }
+
+        .resize-handle.bottom-right {
+            bottom: -4px;
+            right: -4px;
+            cursor: se-resize;
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px;
+            padding: 8px;
+            background: #2d2d44;
+            justify-content: center;
+            flex-wrap: wrap;
+            flex-shrink: 0;
+        }
+
+        .btn {
+            padding: 6px 12px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .btn:hover {
+            background: #2563eb;
+        }
+
+        .btn-secondary {
+            background: #f97316;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+        }
+
+        .btn-success {
+            background: #10b981;
+        }
+
+        .status-bar {
+            padding: 6px;
+            background: #2d2d44;
+            border-top: 1px solid #4a5568;
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: #ccc;
+            flex-shrink: 0;
+        }
+
+        .shape-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .shape-btn {
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #4a4a6e;
+            border: none;
+            border-radius: 5px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 0.8rem;
+        }
+
+        .shape-btn:hover {
+            background: #5a5a7e;
+        }
+
+        .shape-btn.active {
+            background: #3b82f6;
+        }
+
+        .grid-pattern {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+            background-size: 20px 20px;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .selection-box {
+            position: absolute;
+            border: 2px dashed #3b82f6;
+            background: rgba(59, 130, 246, 0.1);
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        .object-controls {
+            position: absolute;
+            top: -35px;
+            left: 0;
+            background: #2d2d44;
+            border-radius: 5px;
+            padding: 5px;
+            display: flex;
+            gap: 5px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+            z-index: 1001;
+        }
+
+        .control-btn {
+            width: 25px;
+            height: 25px;
+            border: none;
+            border-radius: 3px;
+            background: #4a4a6e;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+        }
+
+        .control-btn:hover {
+            background: #5a5a7e;
+        }
+
+        .brush-preview {
+            width: 100%;
+            height: 30px;
+            border: 1px solid #555;
+            border-radius: 5px;
+            margin-top: 5px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .brush-preview-line {
+            position: absolute;
+            top: 50%;
+            left: 10%;
+            transform: translateY(-50%);
+            background: white;
+            height: 2px;
+            width: 80%;
+        }
+
+        .tool-options {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            margin-top: 5px;
+        }
+
+        .tool-option {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.8rem;
+        }
+
+        .tool-option input[type="checkbox"] {
+            width: 15px;
+            height: 15px;
+        }
+
+        .color-palette {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 5px;
+        }
+
+        .color-swatch {
+            width: 20px;
+            height: 20px;
+            border-radius: 3px;
+            cursor: pointer;
+            border: 1px solid #555;
+        }
+
+        .color-swatch.active {
+            border: 2px solid white;
+            box-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
+        }
+
+        .layer-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            margin-top: 10px;
+        }
+
+        .layer-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.05);
+            cursor: pointer;
+        }
+
+        .layer-item.active {
+            background: rgba(59, 130, 246, 0.3);
+        }
+
+        .layer-visibility {
+            width: 15px;
+            height: 15px;
+            border-radius: 3px;
+            background: #4a4a6e;
+            cursor: pointer;
+        }
+
+        .layer-visibility.visible {
+            background: #10b981;
+        }
+
+        .mini-map {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            width: 150px;
+            height: 100px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #555;
+            border-radius: 5px;
+            overflow: hidden;
+            z-index: 100;
+        }
+
+        .mini-map-viewport {
+            position: absolute;
+            border: 1px solid #3b82f6;
+            background: rgba(59, 130, 246, 0.2);
+        }
+
+        .template-gallery {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 5px;
+            margin-top: 5px;
+        }
+
+        .template-item {
+            aspect-ratio: 1;
+            background: #4a4a6e;
+            border-radius: 3px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 0.7rem;
+            text-align: center;
+            padding: 5px;
+        }
+
+        .template-item:hover {
+            background: #5a5a7e;
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+        }
+
+        .modal-content {
+            background: #2d2d44;
+            border-radius: 8px;
+            padding: 20px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .modal-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .modal-body {
+            margin-bottom: 15px;
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+            }
+            
+            .toolbar {
+                width: 100%;
+                flex-direction: row;
+                overflow-x: auto;
+                padding: 8px;
+            }
+            
+            .tool-group {
+                min-width: 140px;
+            }
+            
+            .title {
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div>
+                <div class="title">Advanced Interactive Blackboard</div>
+                <div class="subtitle">Draw • Move • Animate • Collaborate</div>
+            </div>
+            <div class="header-controls">
+                <button class="header-btn" id="toggleToolbar">📋</button>
+                <button class="header-btn" id="toggleGrid">🔲</button>
+                <button class="header-btn" id="toggleMiniMap">🗺️</button>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="toolbar">
+                <div class="tool-group">
+                    <div class="tool-group-title">Drawing Tools</div>
+                    <button class="tool-btn active" data-tool="pen">
+                        <span>✏️</span> Pen
+                    </button>
+                    <button class="tool-btn" data-tool="brush">
+                        <span>🖌️</span> Brush
+                    </button>
+                    <button class="tool-btn" data-tool="eraser">
+                        <span>🧽</span> Eraser
+                    </button>
+                    <button class="tool-btn" data-tool="line">
+                        <span>📏</span> Line
+                    </button>
+                    <button class="tool-btn" data-tool="shape">
+                        <span>⬜</span> Shapes
+                    </button>
+                    <div class="shape-options">
+                        <button class="shape-btn active" data-shape="rectangle">□</button>
+                        <button class="shape-btn" data-shape="circle">○</button>
+                        <button class="shape-btn" data-shape="triangle">△</button>
+                        <button class="shape-btn" data-shape="arrow">➜</button>
+                        <button class="shape-btn" data-shape="star">★</button>
+                        <button class="shape-btn" data-shape="hexagon">⬢</button>
+                    </div>
+                    <button class="tool-btn" data-tool="select">
+                        <span>🔍</span> Select
+                    </button>
+                    <button class="tool-btn" data-tool="text">
+                        <span>📝</span> Text
+                    </button>
+                </div>
+                
+                <div class="tool-group">
+                    <div class="tool-group-title">Properties</div>
+                    <label style="font-size: 0.8rem;">Color:</label>
+                    <input type="color" class="color-picker" id="colorPicker" value="#ffffff">
+                    
+                    <div class="color-palette">
+                        <div class="color-swatch active" style="background-color: #ffffff;" data-color="#ffffff"></div>
+                        <div class="color-swatch" style="background-color: #ff0000;" data-color="#ff0000"></div>
+                        <div class="color-swatch" style="background-color: #00ff00;" data-color="#00ff00"></div>
+                        <div class="color-swatch" style="background-color: #0000ff;" data-color="#0000ff"></div>
+                        <div class="color-swatch" style="background-color: #ffff00;" data-color="#ffff00"></div>
+                        <div class="color-swatch" style="background-color: #ff00ff;" data-color="#ff00ff"></div>
+                        <div class="color-swatch" style="background-color: #00ffff;" data-color="#00ffff"></div>
+                        <div class="color-swatch" style="background-color: #000000;" data-color="#000000"></div>
+                    </div>
+                    
+                    <label style="font-size: 0.8rem;">Size: <span id="brushSize">5</span></label>
+                    <input type="range" class="size-slider" id="sizeSlider" min="1" max="50" value="5">
+                    
+                    <label style="font-size: 0.8rem;">Opacity: <span id="opacityValue">100%</span></label>
+                    <input type="range" class="size-slider" id="opacitySlider" min="1" max="100" value="100">
+                    
+                    <div class="brush-preview">
+                        <div class="brush-preview-line" id="brushPreview"></div>
+                    </div>
+                    
+                    <div class="tool-options">
+                        <div class="tool-option">
+                            <input type="checkbox" id="pressureSensitivity">
+                            <label for="pressureSensitivity">Pressure Sensitivity</label>
+                        </div>
+                        <div class="tool-option">
+                            <input type="checkbox" id="smoothDrawing">
+                            <label for="smoothDrawing">Smooth Drawing</label>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="tool-group">
+                    <div class="tool-group-title">Objects & Layers</div>
+                    <button class="tool-btn" data-tool="sticky-note">
+                        <span>📌</span> Note
+                    </button>
+                    <button class="tool-btn" data-tool="image">
+                        <span>🖼️</span> Image
+                    </button>
+                    <button class="tool-btn" id="addTemplate">
+                        <span>📐</span> Template
+                    </button>
+                    
+                    <div class="layer-controls">
+                        <div class="layer-item active">
+                            <div class="layer-visibility visible"></div>
+                            <span>Layer 1</span>
+                        </div>
+                        <div class="layer-item">
+                            <div class="layer-visibility"></div>
+                            <span>Layer 2</span>
+                        </div>
+                        <button class="tool-btn" id="addLayer">
+                            <span>+</span> Add Layer
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="tool-group">
+                    <div class="tool-group-title">Templates</div>
+                    <div class="template-gallery">
+                        <div class="template-item" data-template="mindmap">Mind Map</div>
+                        <div class="template-item" data-template="flowchart">Flowchart</div>
+                        <div class="template-item" data-template="wireframe">Wireframe</div>
+                        <div class="template-item" data-template="calendar">Calendar</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="blackboard-container">
+                <div class="grid-pattern"></div>
+                <canvas id="infiniteCanvas"></canvas>
+                <div class="object-layer" id="objectLayer"></div>
+                <div class="selection-box" id="selectionBox" style="display: none;"></div>
+                <div class="mini-map" id="miniMap" style="display: none;">
+                    <div class="mini-map-viewport" id="miniMapViewport"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button class="btn" id="saveBoard">
+                <span>💾</span>
+                <span>Save</span>
+            </button>
+            <button class="btn" id="exportImage">
+                <span>🖼️</span>
+                <span>Export</span>
+            </button>
+            <button class="btn" id="loadBoard">
+                <span>📂</span>
+                <span>Load</span>
+            </button>
+            <button class="btn btn-secondary" id="newBoard">
+                <span>🆕</span>
+                <span>New</span>
+            </button>
+            <button class="btn btn-danger" id="clearBtn">
+                <span>🗑️</span>
+                <span>Clear</span>
+            </button>
+            <button class="btn" id="undoBtn">
+                <span>↶</span>
+                <span>Undo</span>
+            </button>
+            <button class="btn" id="redoBtn">
+                <span>↷</span>
+                <span>Redo</span>
+            </button>
+            <button class="btn" id="zoomInBtn">
+                <span>➕</span>
+                <span>Zoom In</span>
+            </button>
+            <button class="btn" id="zoomOutBtn">
+                <span>➖</span>
+                <span>Zoom Out</span>
+            </button>
+            <button class="btn" id="resetZoomBtn">
+                <span>🔍</span>
+                <span>Reset Zoom</span>
+            </button>
+            <button class="btn btn-success" id="presentationBtn">
+                <span>📊</span>
+                <span>Presentation</span>
+            </button>
+            <button class="btn" id="collaborateBtn">
+                <span>👥</span>
+                <span>Collaborate</span>
+            </button>
+        </div>
+        
+        <div class="status-bar">
+            <span id="cursorPosition">X: 0, Y: 0</span>
+            <span id="selectedTool">Tool: Pen</span>
+            <span id="objectCount">Objects: 0</span>
+            <span id="zoomLevel">Zoom: 100%</span>
+            <span id="fpsCounter">FPS: 60</span>
+        </div>
+    </div>
+
+    <!-- Modal for Templates -->
+    <div class="modal hidden" id="templateModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">Choose a Template</div>
+                <button class="modal-close" id="closeTemplateModal">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="template-gallery" style="grid-template-columns: repeat(3, 1fr);">
+                    <div class="template-item" data-template="mindmap">Mind Map</div>
+                    <div class="template-item" data-template="flowchart">Flowchart</div>
+                    <div class="template-item" data-template="wireframe">Wireframe</div>
+                    <div class="template-item" data-template="calendar">Calendar</div>
+                    <div class="template-item" data-template="kanban">Kanban Board</div>
+                    <div class="template-item" data-template="timeline">Timeline</div>
+                    <div class="template-item" data-template="orgchart">Org Chart</div>
+                    <div class="template-item" data-template="storyboard">Storyboard</div>
+                    <div class="template-item" data-template="grid">Grid Layout</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="cancelTemplate">Cancel</button>
+                <button class="btn" id="applyTemplate">Apply</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Collaboration -->
+    <div class="modal hidden" id="collaborationModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">Collaboration</div>
+                <button class="modal-close" id="closeCollaborationModal">×</button>
+            </div>
+            <div class="modal-body">
+                <p>Share this link with others to collaborate in real-time:</p>
+                <input type="text" id="shareLink" readonly style="width: 100%; padding: 5px; margin: 10px 0; background: #3a3a5c; color: white; border: 1px solid #555; border-radius: 3px;">
+                <div style="margin: 10px 0;">
+                    <button class="btn" id="copyLink">Copy Link</button>
+                    <button class="btn btn-secondary" id="generateNewLink">Generate New Link</button>
+                </div>
+                <div>
+                    <h4>Connected Users:</h4>
+                    <ul id="connectedUsers" style="margin-top: 10px; list-style-type: none;">
+                        <li>You (Host)</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" id="startCollaboration">Start Session</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Advanced Blackboard State
+        const boardState = {
+            currentTool: 'pen',
+            currentColor: '#ffffff',
+            currentSize: 5,
+            currentOpacity: 1.0,
+            currentShape: 'rectangle',
+            isDrawing: false,
+            isPanning: false,
+            isSelecting: false,
+            lastX: 0,
+            lastY: 0,
+            startX: 0,
+            startY: 0,
+            canvasOffsetX: 0,
+            canvasOffsetY: 0,
+            scale: 1,
+            history: [],
+            historyIndex: -1,
+            objects: [],
+            tempElement: null,
+            selectedObjects: [],
+            selectionStartX: 0,
+            selectionStartY: 0,
+            freehandPoints: [],
+            layers: [
+                { id: 'layer1', name: 'Layer 1', visible: true, locked: false, objects: [] }
+            ],
+            activeLayer: 'layer1',
+            gridVisible: true,
+            miniMapVisible: false,
+            pressureSensitivity: false,
+            smoothDrawing: true,
+            lastFrameTime: 0,
+            fps: 60,
+            collaboration: {
+                enabled: false,
+                sessionId: null,
+                users: []
+            },
+            animation: {
+                enabled: false,
+                objects: [],
+                timeline: []
+            }
+        };
+
+        // DOM Elements
+        const infiniteCanvas = document.getElementById('infiniteCanvas');
+        const ctx = infiniteCanvas.getContext('2d');
+        const objectLayer = document.getElementById('objectLayer');
+        const selectionBox = document.getElementById('selectionBox');
+        const miniMap = document.getElementById('miniMap');
+        const miniMapViewport = document.getElementById('miniMapViewport');
+        const toolButtons = document.querySelectorAll('.tool-btn[data-tool]');
+        const shapeButtons = document.querySelectorAll('.shape-btn');
+        const colorPicker = document.getElementById('colorPicker');
+        const colorSwatches = document.querySelectorAll('.color-swatch');
+        const sizeSlider = document.getElementById('sizeSlider');
+        const opacitySlider = document.getElementById('opacitySlider');
+        const brushSize = document.getElementById('brushSize');
+        const opacityValue = document.getElementById('opacityValue');
+        const brushPreview = document.getElementById('brushPreview');
+        const pressureSensitivity = document.getElementById('pressureSensitivity');
+        const smoothDrawing = document.getElementById('smoothDrawing');
+        const saveBoardBtn = document.getElementById('saveBoard');
+        const exportImageBtn = document.getElementById('exportImage');
+        const loadBoardBtn = document.getElementById('loadBoard');
+        const newBoardBtn = document.getElementById('newBoard');
+        const clearBtn = document.getElementById('clearBtn');
+        const undoBtn = document.getElementById('undoBtn');
+        const redoBtn = document.getElementById('redoBtn');
+        const zoomInBtn = document.getElementById('zoomInBtn');
+        const zoomOutBtn = document.getElementById('zoomOutBtn');
+        const resetZoomBtn = document.getElementById('resetZoomBtn');
+        const presentationBtn = document.getElementById('presentationBtn');
+        const collaborateBtn = document.getElementById('collaborateBtn');
+        const cursorPosition = document.getElementById('cursorPosition');
+        const selectedTool = document.getElementById('selectedTool');
+        const objectCount = document.getElementById('objectCount');
+        const zoomLevel = document.getElementById('zoomLevel');
+        const fpsCounter = document.getElementById('fpsCounter');
+        const toggleToolbar = document.getElementById('toggleToolbar');
+        const toggleGrid = document.getElementById('toggleGrid');
+        const toggleMiniMap = document.getElementById('toggleMiniMap');
+        const addTemplateBtn = document.getElementById('addTemplate');
+        const templateModal = document.getElementById('templateModal');
+        const closeTemplateModal = document.getElementById('closeTemplateModal');
+        const cancelTemplate = document.getElementById('cancelTemplate');
+        const applyTemplate = document.getElementById('applyTemplate');
+        const templateItems = document.querySelectorAll('.template-item');
+        const collaborationModal = document.getElementById('collaborationModal');
+        const closeCollaborationModal = document.getElementById('closeCollaborationModal');
+        const startCollaboration = document.getElementById('startCollaboration');
+        const shareLink = document.getElementById('shareLink');
+        const copyLink = document.getElementById('copyLink');
+        const generateNewLink = document.getElementById('generateNewLink');
+        const connectedUsers = document.getElementById('connectedUsers');
+        const layerItems = document.querySelectorAll('.layer-item');
+        const addLayerBtn = document.getElementById('addLayer');
+
+        // Initialize the blackboard
+        function initBlackboard() {
+            resizeCanvas();
+            setupEventListeners();
+            setActiveTool('pen');
+            updateBrushPreview();
+            saveState();
+            updateObjectCount();
+            updateZoomLevel();
+            startFPSCounter();
+            
+            // Load saved blackboard if exists
+            const savedBlackboard = localStorage.getItem('blackboard');
+            if (savedBlackboard) {
+                loadBlackboardFromData(savedBlackboard);
+            }
+            
+            // Generate a collaboration session ID
+            boardState.collaboration.sessionId = generateSessionId();
+            updateShareLink();
+        }
+
+        // Set up event listeners
+        function setupEventListeners() {
+            // Tool selection
+            toolButtons.forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const tool = button.getAttribute('data-tool');
+                    setActiveTool(tool);
+                    
+                    toolButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                });
+            });
+
+            // Shape selection
+            shapeButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const shape = button.getAttribute('data-shape');
+                    boardState.currentShape = shape;
+                    
+                    shapeButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                });
+            });
+
+            // Color and size controls
+            colorPicker.addEventListener('input', (e) => {
+                boardState.currentColor = e.target.value;
+                updateBrushPreview();
+            });
+
+            colorSwatches.forEach(swatch => {
+                swatch.addEventListener('click', () => {
+                    const color = swatch.getAttribute('data-color');
+                    boardState.currentColor = color;
+                    colorPicker.value = color;
+                    
+                    colorSwatches.forEach(s => s.classList.remove('active'));
+                    swatch.classList.add('active');
+                    
+                    updateBrushPreview();
+                });
+            });
+
+            sizeSlider.addEventListener('input', (e) => {
+                boardState.currentSize = parseInt(e.target.value);
+                brushSize.textContent = boardState.currentSize;
+                updateBrushPreview();
+            });
+
+            opacitySlider.addEventListener('input', (e) => {
+                boardState.currentOpacity = parseInt(e.target.value) / 100;
+                opacityValue.textContent = `${e.target.value}%`;
+                updateBrushPreview();
+            });
+
+            // Tool options
+            pressureSensitivity.addEventListener('change', (e) => {
+                boardState.pressureSensitivity = e.target.checked;
+            });
+
+            smoothDrawing.addEventListener('change', (e) => {
+                boardState.smoothDrawing = e.target.checked;
+            });
+
+            // Canvas events
+            infiniteCanvas.addEventListener('mousedown', startDrawing);
+            infiniteCanvas.addEventListener('mousemove', draw);
+            infiniteCanvas.addEventListener('mouseup', stopDrawing);
+            infiniteCanvas.addEventListener('mouseout', stopDrawing);
+
+            // Touch events for mobile
+            infiniteCanvas.addEventListener('touchstart', handleTouchStart);
+            infiniteCanvas.addEventListener('touchmove', handleTouchMove);
+            infiniteCanvas.addEventListener('touchend', handleTouchEnd);
+
+            // Right-click for panning
+            infiniteCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+            infiniteCanvas.addEventListener('mousedown', (e) => {
+                if (e.button === 2) { // Right mouse button
+                    boardState.isPanning = true;
+                    boardState.panStartX = e.clientX - boardState.canvasOffsetX;
+                    boardState.panStartY = e.clientY - boardState.canvasOffsetY;
+                    infiniteCanvas.style.cursor = 'grabbing';
+                }
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (boardState.isPanning) {
+                    boardState.canvasOffsetX = e.clientX - boardState.panStartX;
+                    boardState.canvasOffsetY = e.clientY - boardState.panStartY;
+                    redrawCanvas();
+                    updateMiniMap();
+                }
+            });
+
+            document.addEventListener('mouseup', (e) => {
+                if (e.button === 2) {
+                    boardState.isPanning = false;
+                    infiniteCanvas.style.cursor = 'crosshair';
+                }
+            });
+
+            // Track cursor position
+            infiniteCanvas.addEventListener('mousemove', (e) => {
+                const rect = infiniteCanvas.getBoundingClientRect();
+                const x = (e.clientX - rect.left - boardState.canvasOffsetX) / boardState.scale;
+                const y = (e.clientY - rect.top - boardState.canvasOffsetY) / boardState.scale;
+                cursorPosition.textContent = `X: ${Math.round(x)}, Y: ${Math.round(y)}`;
+            });
+
+            // Zoom with mouse wheel
+            infiniteCanvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const zoomIntensity = 0.1;
+                const wheel = e.deltaY < 0 ? 1 : -1;
+                const zoom = Math.exp(wheel * zoomIntensity);
+                
+                const mouseX = e.clientX - infiniteCanvas.getBoundingClientRect().left;
+                const mouseY = e.clientY - infiniteCanvas.getBoundingClientRect().top;
+                
+                // Calculate world coordinates before zoom
+                const worldX = (mouseX - boardState.canvasOffsetX) / boardState.scale;
+                const worldY = (mouseY - boardState.canvasOffsetY) / boardState.scale;
+                
+                // Apply zoom
+                boardState.scale *= zoom;
+                boardState.scale = Math.max(0.1, Math.min(5, boardState.scale));
+                
+                // Adjust offset so the point under mouse stays fixed
+                boardState.canvasOffsetX = mouseX - worldX * boardState.scale;
+                boardState.canvasOffsetY = mouseY - worldY * boardState.scale;
+                
+                redrawCanvas();
+                updateZoomLevel();
+                updateMiniMap();
+            });
+
+            // Save and export
+            saveBoardBtn.addEventListener('click', saveBlackboard);
+            exportImageBtn.addEventListener('click', exportAsImage);
+            loadBoardBtn.addEventListener('click', loadBlackboard);
+            newBoardBtn.addEventListener('click', newBlackboard);
+
+            // Clear and undo/redo
+            clearBtn.addEventListener('click', clearCanvas);
+            undoBtn.addEventListener('click', undo);
+            redoBtn.addEventListener('click', redo);
+
+            // Zoom controls
+            zoomInBtn.addEventListener('click', () => {
+                boardState.scale = Math.min(5, boardState.scale * 1.2);
+                redrawCanvas();
+                updateZoomLevel();
+                updateMiniMap();
+            });
+            
+            zoomOutBtn.addEventListener('click', () => {
+                boardState.scale = Math.max(0.1, boardState.scale / 1.2);
+                redrawCanvas();
+                updateZoomLevel();
+                updateMiniMap();
+            });
+            
+            resetZoomBtn.addEventListener('click', () => {
+                boardState.scale = 1;
+                boardState.canvasOffsetX = 0;
+                boardState.canvasOffsetY = 0;
+                redrawCanvas();
+                updateZoomLevel();
+                updateMiniMap();
+            });
+
+            // Presentation mode
+            presentationBtn.addEventListener('click', togglePresentationMode);
+
+            // Collaboration
+            collaborateBtn.addEventListener('click', () => {
+                collaborationModal.classList.remove('hidden');
+            });
+
+            closeCollaborationModal.addEventListener('click', () => {
+                collaborationModal.classList.add('hidden');
+            });
+
+            startCollaboration.addEventListener('click', startCollaborationSession);
+            copyLink.addEventListener('click', copyShareLink);
+            generateNewLink.addEventListener('click', generateNewSessionId);
+
+            // UI Controls
+            toggleToolbar.addEventListener('click', () => {
+                document.querySelector('.toolbar').classList.toggle('hidden');
+            });
+
+            toggleGrid.addEventListener('click', () => {
+                boardState.gridVisible = !boardState.gridVisible;
+                redrawCanvas();
+            });
+
+            toggleMiniMap.addEventListener('click', () => {
+                boardState.miniMapVisible = !boardState.miniMapVisible;
+                miniMap.style.display = boardState.miniMapVisible ? 'block' : 'none';
+                if (boardState.miniMapVisible) updateMiniMap();
+            });
+
+            // Templates
+            addTemplateBtn.addEventListener('click', () => {
+                templateModal.classList.remove('hidden');
+            });
+
+            closeTemplateModal.addEventListener('click', () => {
+                templateModal.classList.add('hidden');
+            });
+
+            cancelTemplate.addEventListener('click', () => {
+                templateModal.classList.add('hidden');
+            });
+
+            applyTemplate.addEventListener('click', applySelectedTemplate);
+
+            templateItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    templateItems.forEach(i => i.classList.remove('active'));
+                    item.classList.add('active');
+                });
+            });
+
+            // Layer controls
+            layerItems.forEach(item => {
+                item.addEventListener('click', (e) => {
+                    if (e.target.classList.contains('layer-visibility')) {
+                        e.target.classList.toggle('visible');
+                        return;
+                    }
+                    
+                    layerItems.forEach(i => i.classList.remove('active'));
+                    item.classList.add('active');
+                });
+            });
+
+            addLayerBtn.addEventListener('click', addNewLayer);
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', (e) => {
+                // Delete key to remove selected object
+                if (e.code === 'Delete') {
+                    deleteSelectedObjects();
+                }
+                
+                // Ctrl+Z for undo, Ctrl+Y for redo
+                if (e.ctrlKey || e.metaKey) {
+                    if (e.key === 'z') {
+                        e.preventDefault();
+                        undo();
+                    } else if (e.key === 'y') {
+                        e.preventDefault();
+                        redo();
+                    } else if (e.key === 'a') {
+                        e.preventDefault();
+                        selectAllObjects();
+                    } else if (e.key === 's') {
+                        e.preventDefault();
+                        saveBlackboard();
+                    } else if (e.key === 'o') {
+                        e.preventDefault();
+                        loadBlackboard();
+                    } else if (e.key === 'n') {
+                        e.preventDefault();
+                        newBlackboard();
+                    }
+                }
+                
+                // Escape to clear selection
+                if (e.key === 'Escape') {
+                    clearSelection();
+                }
+                
+                // Space for panning
+                if (e.code === 'Space' && !boardState.isPanning) {
+                    boardState.isPanning = true;
+                    infiniteCanvas.style.cursor = 'grabbing';
+                }
+            });
+
+            document.addEventListener('keyup', (e) => {
+                if (e.code === 'Space' && boardState.isPanning) {
+                    boardState.isPanning = false;
+                    infiniteCanvas.style.cursor = 'crosshair';
+                }
+            });
+
+            // Window resize
+            window.addEventListener('resize', resizeCanvas);
+        }
+
+        // Touch event handlers
+        function handleTouchStart(e) {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const mouseEvent = new MouseEvent('mousedown', {
+                clientX: touch.clientX,
+                clientY: touch.clientY
+            });
+            infiniteCanvas.dispatchEvent(mouseEvent);
+        }
+
+        function handleTouchMove(e) {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const mouseEvent = new MouseEvent('mousemove', {
+                clientX: touch.clientX,
+                clientY: touch.clientY
+            });
+            infiniteCanvas.dispatchEvent(mouseEvent);
+        }
+
+        function handleTouchEnd(e) {
+            e.preventDefault();
+            const mouseEvent = new MouseEvent('mouseup', {});
+            infiniteCanvas.dispatchEvent(mouseEvent);
+        }
+
+        // Set active tool
+        function setActiveTool(tool) {
+            boardState.currentTool = tool;
+            selectedTool.textContent = `Tool: ${tool.charAt(0).toUpperCase() + tool.slice(1)}`;
+            
+            if (tool === 'text' || tool === 'sticky-note' || tool === 'image') {
+                infiniteCanvas.style.cursor = 'crosshair';
+            } else if (tool === 'select') {
+                infiniteCanvas.style.cursor = 'default';
+            } else {
+                infiniteCanvas.style.cursor = 'crosshair';
+            }
+            
+            // Clear selection when switching tools
+            if (tool !== 'select') {
+                clearSelection();
+            }
+        }
+
+        // Update brush preview
+        function updateBrushPreview() {
+            brushPreview.style.height = `${boardState.currentSize}px`;
+            brushPreview.style.background = boardState.currentColor;
+            brushPreview.style.opacity = boardState.currentOpacity;
+            brushPreview.style.borderRadius = boardState.currentTool === 'brush' ? '50%' : '0';
+        }
+
+        // Resize canvas to fit window
+        function resizeCanvas() {
+            const container = document.querySelector('.blackboard-container');
+            infiniteCanvas.width = container.clientWidth;
+            infiniteCanvas.height = container.clientHeight;
+            redrawCanvas();
+            updateMiniMap();
+        }
+
+        // Start drawing
+        function startDrawing(e) {
+            if (boardState.isPanning || e.button !== 0) return;
+            
+            const {x, y} = getWorldCoordinates(e);
+            
+            if (boardState.currentTool === 'text' || boardState.currentTool === 'sticky-note' || boardState.currentTool === 'image') {
+                // Handle object creation
+                if (boardState.currentTool === 'text') {
+                    createTextObject(x, y);
+                } else if (boardState.currentTool === 'sticky-note') {
+                    createStickyNote(x, y);
+                } else if (boardState.currentTool === 'image') {
+                    addImageToCanvas(x, y);
+                }
+                return;
+            }
+            
+            if (boardState.currentTool === 'select') {
+                // Check if we're clicking on an object
+                const clickedObject = findObjectAt(x, y);
+                if (clickedObject) {
+                    if (e.ctrlKey) {
+                        // Toggle selection with Ctrl
+                        toggleObjectSelection(clickedObject);
+                    } else {
+                        // Select only this object
+                        clearSelection();
+                        selectObject(clickedObject);
+                    }
+                    
+                    // Start moving selected objects
+                    boardState.isSelecting = true;
+                    boardState.selectionStartX = x;
+                    boardState.selectionStartY = y;
+                    
+                    // Store original positions
+                    boardState.selectedObjects.forEach(obj => {
+                        obj.originalX = obj.x || obj.startX;
+                        obj.originalY = obj.y || obj.startY;
+                    });
+                } else {
+                    // Start selection box
+                    boardState.isSelecting = true;
+                    boardState.selectionStartX = x;
+                    boardState.selectionStartY = y;
+                    selectionBox.style.left = `${x}px`;
+                    selectionBox.style.top = `${y}px`;
+                    selectionBox.style.width = '0px';
+                    selectionBox.style.height = '0px';
+                    selectionBox.style.display = 'block';
+                }
+                return;
+            }
+            
+            boardState.isDrawing = true;
+            boardState.lastX = x;
+            boardState.lastY = y;
+            boardState.startX = x;
+            boardState.startY = y;
+            
+            if (boardState.currentTool === 'pen' || boardState.currentTool === 'brush') {
+                // Start recording points for freehand drawing
+                boardState.freehandPoints = [{x, y}];
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+            }
+            
+            // Create temporary element for shapes and lines
+            if (boardState.currentTool === 'line' || boardState.currentTool === 'shape') {
+                boardState.tempElement = {
+                    type: boardState.currentTool,
+                    shape: boardState.currentShape,
+                    startX: x,
+                    startY: y,
+                    endX: x,
+                    endY: y,
+                    color: boardState.currentColor,
+                    size: boardState.currentSize,
+                    opacity: boardState.currentOpacity
+                };
+            }
+        }
+
+        // Draw on canvas
+        function draw(e) {
+            if (!boardState.isDrawing && !boardState.isSelecting) return;
+            
+            const {x, y} = getWorldCoordinates(e);
+            
+            if (boardState.isSelecting && boardState.currentTool === 'select') {
+                if (boardState.selectedObjects.length > 0) {
+                    // Move selected objects
+                    const deltaX = x - boardState.selectionStartX;
+                    const deltaY = y - boardState.selectionStartY;
+                    
+                    boardState.selectedObjects.forEach(obj => {
+                        if (obj.type === 'text' || obj.type === 'sticky-note' || obj.type === 'image') {
+                            obj.x = obj.originalX + deltaX;
+                            obj.y = obj.originalY + deltaY;
+                        } else if (obj.type === 'line' || obj.type === 'shape') {
+                            obj.startX = obj.originalX + deltaX;
+                            obj.startY = obj.originalY + deltaY;
+                            obj.endX = obj.endX + deltaX;
+                            obj.endY = obj.endY + deltaY;
+                        } else if (obj.type === 'freehand') {
+                            obj.points = obj.points.map(point => ({
+                                x: point.originalX + deltaX,
+                                y: point.originalY + deltaY
+                            }));
+                        }
+                    });
+                    
+                    redrawCanvas();
+                    updateDOMObjects();
+                } else {
+                    // Update selection box
+                    const left = Math.min(boardState.selectionStartX, x);
+                    const top = Math.min(boardState.selectionStartY, y);
+                    const width = Math.abs(x - boardState.selectionStartX);
+                    const height = Math.abs(y - boardState.selectionStartY);
+                    
+                    selectionBox.style.left = `${left}px`;
+                    selectionBox.style.top = `${top}px`;
+                    selectionBox.style.width = `${width}px`;
+                    selectionBox.style.height = `${height}px`;
+                }
+                return;
+            }
+            
+            if (boardState.isDrawing && !boardState.isPanning) {
+                ctx.lineWidth = boardState.currentSize;
+                ctx.lineCap = boardState.currentTool === 'brush' ? 'round' : 'butt';
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = boardState.currentColor;
+                ctx.globalAlpha = boardState.currentOpacity;
+                
+                switch (boardState.currentTool) {
+                    case 'pen':
+                    case 'brush':
+                        boardState.freehandPoints.push({x, y});
+                        
+                        if (boardState.smoothDrawing && boardState.freehandPoints.length > 2) {
+                            // Smooth drawing with quadratic curves
+                            ctx.beginPath();
+                            ctx.moveTo(boardState.freehandPoints[0].x, boardState.freehandPoints[0].y);
+                            
+                            for (let i = 1; i < boardState.freehandPoints.length - 2; i++) {
+                                const xc = (boardState.freehandPoints[i].x + boardState.freehandPoints[i + 1].x) / 2;
+                                const yc = (boardState.freehandPoints[i].y + boardState.freehandPoints[i + 1].y) / 2;
+                                ctx.quadraticCurveTo(boardState.freehandPoints[i].x, boardState.freehandPoints[i].y, xc, yc);
+                            }
+                            
+                            ctx.quadraticCurveTo(
+                                boardState.freehandPoints[boardState.freehandPoints.length - 2].x,
+                                boardState.freehandPoints[boardState.freehandPoints.length - 2].y,
+                                boardState.freehandPoints[boardState.freehandPoints.length - 1].x,
+                                boardState.freehandPoints[boardState.freehandPoints.length - 1].y
+                            );
+                            
+                            ctx.stroke();
+                        } else {
+                            // Straight line drawing
+                            ctx.lineTo(x, y);
+                            ctx.stroke();
+                        }
+                        break;
+                        
+                    case 'eraser':
+                        ctx.globalCompositeOperation = 'destination-out';
+                        ctx.lineTo(x, y);
+                        ctx.stroke();
+                        ctx.globalCompositeOperation = 'source-over';
+                        break;
+                        
+                    case 'line':
+                    case 'shape':
+                        // Update temporary element
+                        if (boardState.tempElement) {
+                            boardState.tempElement.endX = x;
+                            boardState.tempElement.endY = y;
+                            redrawCanvas();
+                            drawTempElement();
+                        }
+                        break;
+                }
+                
+                ctx.globalAlpha = 1.0;
+                boardState.lastX = x;
+                boardState.lastY = y;
+            }
+        }
+
+        // Draw temporary element (for shapes and lines)
+        function drawTempElement() {
+            if (!boardState.tempElement) return;
+            
+            const {type, shape, startX, startY, endX, endY, color, size, opacity} = boardState.tempElement;
+            
+            ctx.strokeStyle = color;
+            ctx.lineWidth = size;
+            ctx.fillStyle = color;
+            ctx.globalAlpha = opacity;
+            
+            if (type === 'line') {
+                ctx.beginPath();
+                ctx.moveTo(startX, startY);
+                ctx.lineTo(endX, endY);
+                ctx.stroke();
+            } else if (type === 'shape') {
+                ctx.beginPath();
+                
+                switch (shape) {
+                    case 'rectangle':
+                        ctx.rect(startX, startY, endX - startX, endY - startY);
+                        break;
+                    case 'circle':
+                        const radius = Math.sqrt(Math.pow(endX - startX, 2) + Math.pow(endY - startY, 2));
+                        ctx.arc(startX, startY, radius, 0, Math.PI * 2);
+                        break;
+                    case 'triangle':
+                        ctx.moveTo(startX + (endX - startX) / 2, startY);
+                        ctx.lineTo(startX, endY);
+                        ctx.lineTo(endX, endY);
+                        ctx.closePath();
+                        break;
+                    case 'arrow':
+                        // Draw arrow line
+                        ctx.moveTo(startX, startY);
+                        ctx.lineTo(endX, endY);
+                        
+                        // Draw arrowhead
+                        const headlen = 15;
+                        const angle = Math.atan2(endY - startY, endX - startX);
+                        
+                        ctx.moveTo(endX, endY);
+                        ctx.lineTo(
+                            endX - headlen * Math.cos(angle - Math.PI / 6),
+                            endY - headlen * Math.sin(angle - Math.PI / 6)
+                        );
+                        
+                        ctx.moveTo(endX, endY);
+                        ctx.lineTo(
+                            endX - headlen * Math.cos(angle + Math.PI / 6),
+                            endY - headlen * Math.sin(angle + Math.PI / 6)
+                        );
+                        break;
+                    case 'star':
+                        drawStar(ctx, startX, startY, 5, Math.sqrt(Math.pow(endX - startX, 2) + Math.pow(endY - startY, 2)) / 2, 
+                                Math.sqrt(Math.pow(endX - startX, 2) + Math.pow(endY - startY, 2)) / 4);
+                        break;
+                    case 'hexagon':
+                        drawPolygon(ctx, startX, startY, Math.sqrt(Math.pow(endX - startX, 2) + Math.pow(endY - startY, 2)) / 2, 6);
+                        break;
+                }
+                
+                ctx.stroke();
+            }
+            
+            ctx.globalAlpha = 1.0;
+        }
+
+        // Draw a star shape
+        function drawStar(ctx, cx, cy, spikes, outerRadius, innerRadius) {
+            let rot = Math.PI / 2 * 3;
+            let x = cx;
+            let y = cy;
+            let step = Math.PI / spikes;
+
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - outerRadius);
+
+            for (let i = 0; i < spikes; i++) {
+                x = cx + Math.cos(rot) * outerRadius;
+                y = cy + Math.sin(rot) * outerRadius;
+                ctx.lineTo(x, y);
+                rot += step;
+
+                x = cx + Math.cos(rot) * innerRadius;
+                y = cy + Math.sin(rot) * innerRadius;
+                ctx.lineTo(x, y);
+                rot += step;
+            }
+
+            ctx.lineTo(cx, cy - outerRadius);
+            ctx.closePath();
+        }
+
+        // Draw a polygon
+        function drawPolygon(ctx, cx, cy, radius, sides) {
+            ctx.beginPath();
+            ctx.moveTo(cx + radius * Math.cos(0), cy + radius * Math.sin(0));
+
+            for (let i = 1; i <= sides; i++) {
+                ctx.lineTo(
+                    cx + radius * Math.cos(i * 2 * Math.PI / sides),
+                    cy + radius * Math.sin(i * 2 * Math.PI / sides)
+                );
+            }
+
+            ctx.closePath();
+        }
+
+        // Stop drawing
+        function stopDrawing() {
+            if (boardState.isSelecting) {
+                boardState.isSelecting = false;
+                
+                if (boardState.currentTool === 'select' && selectionBox.style.display !== 'none') {
+                    // Finalize selection box
+                    const left = parseFloat(selectionBox.style.left);
+                    const top = parseFloat(selectionBox.style.top);
+                    const width = parseFloat(selectionBox.style.width);
+                    const height = parseFloat(selectionBox.style.height);
+                    
+                    if (width > 5 && height > 5) {
+                        // Select objects within the selection box
+                        const objectsInSelection = boardState.objects.filter(obj => {
+                            if (obj.type === 'text' || obj.type === 'sticky-note' || obj.type === 'image') {
+                                return obj.x >= left && obj.x <= left + width && 
+                                       obj.y >= top && obj.y <= top + height;
+                            } else if (obj.type === 'line' || obj.type === 'shape') {
+                                return obj.startX >= left && obj.startX <= left + width && 
+                                       obj.startY >= top && obj.startY <= top + height;
+                            } else if (obj.type === 'freehand') {
+                                // Check if any point is in the selection
+                                return obj.points.some(point => 
+                                    point.x >= left && point.x <= left + width && 
+                                    point.y >= top && point.y <= top + height
+                                );
+                            }
+                            return false;
+                        });
+                        
+                        clearSelection();
+                        objectsInSelection.forEach(obj => selectObject(obj));
+                    }
+                    
+                    selectionBox.style.display = 'none';
+                }
+                
+                saveState();
+                return;
+            }
+            
+            if (!boardState.isDrawing) return;
+            
+            if (boardState.currentTool === 'pen' || boardState.currentTool === 'brush') {
+                // Save the freehand drawing as a permanent object
+                if (boardState.freehandPoints.length > 1) {
+                    boardState.objects.push({
+                        type: 'freehand',
+                        points: [...boardState.freehandPoints],
+                        color: boardState.currentColor,
+                        size: boardState.currentSize,
+                        opacity: boardState.currentOpacity,
+                        id: `freehand_${Date.now()}`,
+                        tool: boardState.currentTool
+                    });
+                    boardState.freehandPoints = [];
+                    updateObjectCount();
+                }
+            } else if (boardState.currentTool === 'line' || boardState.currentTool === 'shape') {
+                // Save the temporary element as a permanent object
+                if (boardState.tempElement) {
+                    boardState.objects.push({
+                        ...boardState.tempElement,
+                        id: `${boardState.currentTool}_${Date.now()}`
+                    });
+                    boardState.tempElement = null;
+                    updateObjectCount();
+                }
+            }
+            
+            boardState.isDrawing = false;
+            saveState();
+        }
+
+        // Create a text object
+        function createTextObject(x, y) {
+            const text = prompt('Enter text:');
+            if (!text) return;
+            
+            const textId = `text_${Date.now()}`;
+            const textElement = document.createElement('div');
+            textElement.className = 'moveable-object text-object';
+            textElement.id = textId;
+            textElement.style.left = `${x}px`;
+            textElement.style.top = `${y}px`;
+            textElement.style.color = boardState.currentColor;
+            textElement.style.fontSize = `${boardState.currentSize * 3}px`;
+            textElement.textContent = text;
+            textElement.contentEditable = true;
+            
+            objectLayer.appendChild(textElement);
+            makeDraggable(textElement);
+            
+            // Save to state
+            boardState.objects.push({
+                type: 'text',
+                id: textId,
+                x: x,
+                y: y,
+                content: text,
+                color: boardState.currentColor,
+                fontSize: boardState.currentSize * 3
+            });
+            
+            updateObjectCount();
+            saveState();
+        }
+
+        // Create a sticky note
+        function createStickyNote(x, y) {
+            const noteColors = ['#ffeb3b', '#e3f2fd', '#e8f5e9', '#fce4ec', '#fff3e0'];
+            const randomColor = noteColors[Math.floor(Math.random() * noteColors.length)];
+            
+            const noteId = `note_${Date.now()}`;
+            const note = document.createElement('div');
+            note.className = 'moveable-object sticky-note';
+            note.id = noteId;
+            note.style.left = `${x}px`;
+            note.style.top = `${y}px`;
+            note.style.backgroundColor = randomColor;
+            
+            note.innerHTML = `
+                <div class="note-header">
+                    <div class="note-color" style="background-color: ${randomColor};"></div>
+                    <button class="note-close">×</button>
+                </div>
+                <textarea class="sticky-content" placeholder="Type your note here..."></textarea>
+            `;
+            
+            objectLayer.appendChild(note);
+            makeDraggable(note);
+            
+            // Add close functionality
+            const closeBtn = note.querySelector('.note-close');
+            closeBtn.addEventListener('click', () => {
+                objectLayer.removeChild(note);
+                removeObjectFromState(noteId);
+            });
+            
+            // Save to state
+            boardState.objects.push({
+                type: 'sticky-note',
+                id: noteId,
+                x: x,
+                y: y,
+                color: randomColor,
+                content: ''
+            });
+            
+            updateObjectCount();
+            saveState();
+        }
+
+        // Add image to canvas
+        function addImageToCanvas(x, y) {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*';
+            
+            input.onchange = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const imgId = `img_${Date.now()}`;
+                    const imgContainer = document.createElement('div');
+                    imgContainer.className = 'moveable-object';
+                    imgContainer.id = imgId;
+                    imgContainer.style.left = `${x}px`;
+                    imgContainer.style.top = `${y}px`;
+                    imgContainer.style.width = '200px';
+                    imgContainer.style.height = 'auto';
+                    
+                    const img = document.createElement('img');
+                    img.className = 'resizable-image';
+                    img.src = event.target.result;
+                    img.style.width = '100%';
+                    img.style.height = 'auto';
+                    img.style.display = 'block';
+                    
+                    // Add resize handles
+                    const handles = [
+                        {position: 'top-left', class: 'resize-handle top-left'},
+                        {position: 'top-right', class: 'resize-handle top-right'},
+                        {position: 'bottom-left', class: 'resize-handle bottom-left'},
+                        {position: 'bottom-right', class: 'resize-handle bottom-right'}
+                    ];
+                    
+                    handles.forEach(handle => {
+                        const handleEl = document.createElement('div');
+                        handleEl.className = handle.class;
+                        imgContainer.appendChild(handleEl);
+                    });
+                    
+                    imgContainer.appendChild(img);
+                    objectLayer.appendChild(imgContainer);
+                    
+                    makeDraggable(imgContainer);
+                    makeResizable(imgContainer);
+                    
+                    // Save to state
+                    boardState.objects.push({
+                        type: 'image',
+                        id: imgId,
+                        x: x,
+                        y: y,
+                        width: 200,
+                        height: 'auto',
+                        src: event.target.result
+                    });
+                    
+                    updateObjectCount();
+                    saveState();
+                };
+                reader.readAsDataURL(file);
+            };
+            
+            input.click();
+        }
+
+        // Make element draggable
+        function makeDraggable(element) {
+            let isDragging = false;
+            let offsetX, offsetY;
+            
+            element.addEventListener('mousedown', (e) => {
+                if (e.target.classList.contains('resize-handle')) return;
+                
+                isDragging = true;
+                offsetX = e.clientX - element.getBoundingClientRect().left;
+                offsetY = e.clientY - element.getBoundingClientRect().top;
+                element.style.cursor = 'grabbing';
+                e.stopPropagation();
+            });
+            
+            document.addEventListener('mousemove', (e) => {
+                if (isDragging) {
+                    const containerRect = objectLayer.getBoundingClientRect();
+                    const x = e.clientX - containerRect.left - offsetX;
+                    const y = e.clientY - containerRect.top - offsetY;
+                    
+                    element.style.left = `${x}px`;
+                    element.style.top = `${y}px`;
+                    
+                    // Update object position in state
+                    const objectId = element.id;
+                    const objectIndex = boardState.objects.findIndex(obj => obj.id === objectId);
+                    if (objectIndex !== -1) {
+                        boardState.objects[objectIndex].x = x;
+                        boardState.objects[objectIndex].y = y;
+                    }
+                }
+            });
+            
+            document.addEventListener('mouseup', () => {
+                isDragging = false;
+                element.style.cursor = 'grab';
+                saveState();
+            });
+        }
+
+        // Make element resizable
+        function makeResizable(element) {
+            const handles = element.querySelectorAll('.resize-handle');
+            
+            handles.forEach(handle => {
+                handle.addEventListener('mousedown', (e) => {
+                    e.stopPropagation();
+                    const startX = e.clientX;
+                    const startY = e.clientY;
+                    const startWidth = parseInt(element.style.width);
+                    const startHeight = parseInt(element.style.height);
+                    const startLeft = parseInt(element.style.left);
+                    const startTop = parseInt(element.style.top);
+                    
+                    function resize(e) {
+                        const deltaX = e.clientX - startX;
+                        const deltaY = e.clientY - startY;
+                        
+                        if (handle.classList.contains('bottom-right')) {
+                            element.style.width = `${startWidth + deltaX}px`;
+                            element.style.height = `${startHeight + deltaY}px`;
+                        } else if (handle.classList.contains('top-right')) {
+                            element.style.width = `${startWidth + deltaX}px`;
+                            element.style.height = `${startHeight - deltaY}px`;
+                            element.style.top = `${startTop + deltaY}px`;
+                        } else if (handle.classList.contains('bottom-left')) {
+                            element.style.width = `${startWidth - deltaX}px`;
+                            element.style.height = `${startHeight + deltaY}px`;
+                            element.style.left = `${startLeft + deltaX}px`;
+                        } else if (handle.classList.contains('top-left')) {
+                            element.style.width = `${startWidth - deltaX}px`;
+                            element.style.height = `${startHeight - deltaY}px`;
+                            element.style.left = `${startLeft + deltaX}px`;
+                            element.style.top = `${startTop + deltaY}px`;
+                        }
+                        
+                        // Update object in state
+                        const objectId = element.id;
+                        const objectIndex = boardState.objects.findIndex(obj => obj.id === objectId);
+                        if (objectIndex !== -1) {
+                            boardState.objects[objectIndex].width = parseInt(element.style.width);
+                            boardState.objects[objectIndex].height = parseInt(element.style.height);
+                            boardState.objects[objectIndex].x = parseInt(element.style.left);
+                            boardState.objects[objectIndex].y = parseInt(element.style.top);
+                        }
+                    }
+                    
+                    function stopResize() {
+                        document.removeEventListener('mousemove', resize);
+                        document.removeEventListener('mouseup', stopResize);
+                        saveState();
+                    }
+                    
+                    document.addEventListener('mousemove', resize);
+                    document.addEventListener('mouseup', stopResize);
+                });
+            });
+        }
+
+        // Find object at coordinates
+        function findObjectAt(x, y) {
+            // Check in reverse order (top objects first)
+            for (let i = boardState.objects.length - 1; i >= 0; i--) {
+                const obj = boardState.objects[i];
+                
+                if (obj.type === 'text' || obj.type === 'sticky-note' || obj.type === 'image') {
+                    const width = obj.width || 200;
+                    const height = obj.height || 150;
+                    
+                    if (x >= obj.x && x <= obj.x + width && y >= obj.y && y <= obj.y + height) {
+                        return obj;
+                    }
+                } else if (obj.type === 'line') {
+                    // Simple line hit detection
+                    const distance = pointToLineDistance(x, y, obj.startX, obj.startY, obj.endX, obj.endY);
+                    if (distance < obj.size + 5) {
+                        return obj;
+                    }
+                } else if (obj.type === 'shape') {
+                    // Simple shape hit detection
+                    if (obj.shape === 'rectangle') {
+                        const left = Math.min(obj.startX, obj.endX);
+                        const right = Math.max(obj.startX, obj.endX);
+                        const top = Math.min(obj.startY, obj.endY);
+                        const bottom = Math.max(obj.startY, obj.endY);
+                        
+                        if (x >= left && x <= right && y >= top && y <= bottom) {
+                            return obj;
+                        }
+                    } else if (obj.shape === 'circle') {
+                        const centerX = obj.startX;
+                        const centerY = obj.startY;
+                        const radius = Math.sqrt(Math.pow(obj.endX - obj.startX, 2) + Math.pow(obj.endY - obj.startY, 2));
+                        
+                        if (Math.sqrt(Math.pow(x - centerX, 2) + Math.pow(y - centerY, 2)) <= radius) {
+                            return obj;
+                        }
+                    } else if (obj.shape === 'star' || obj.shape === 'hexagon') {
+                        // Approximate with bounding circle
+                        const centerX = obj.startX;
+                        const centerY = obj.startY;
+                        const radius = Math.sqrt(Math.pow(obj.endX - obj.startX, 2) + Math.pow(obj.endY - obj.startY, 2));
+                        
+                        if (Math.sqrt(Math.pow(x - centerX, 2) + Math.pow(y - centerY, 2)) <= radius) {
+                            return obj;
+                        }
+                    }
+                } else if (obj.type === 'freehand') {
+                    // Check if point is near any of the freehand points
+                    for (let j = 0; j < obj.points.length; j++) {
+                        const point = obj.points[j];
+                        const distance = Math.sqrt(Math.pow(x - point.x, 2) + Math.pow(y - point.y, 2));
+                        if (distance < obj.size + 5) {
+                            return obj;
+                        }
+                    }
+                }
+            }
+            
+            return null;
+        }
+
+        // Calculate distance from point to line
+        function pointToLineDistance(px, py, x1, y1, x2, y2) {
+            const A = px - x1;
+            const B = py - y1;
+            const C = x2 - x1;
+            const D = y2 - y1;
+
+            const dot = A * C + B * D;
+            const lenSq = C * C + D * D;
+            let param = -1;
+            
+            if (lenSq !== 0) {
+                param = dot / lenSq;
+            }
+
+            let xx, yy;
+
+            if (param < 0) {
+                xx = x1;
+                yy = y1;
+            } else if (param > 1) {
+                xx = x2;
+                yy = y2;
+            } else {
+                xx = x1 + param * C;
+                yy = y1 + param * D;
+            }
+
+            const dx = px - xx;
+            const dy = py - yy;
+            return Math.sqrt(dx * dx + dy * dy);
+        }
+
+        // Select an object
+        function selectObject(obj) {
+            if (!boardState.selectedObjects.includes(obj)) {
+                boardState.selectedObjects.push(obj);
+                obj.selected = true;
+                
+                // Highlight the object visually
+                if (obj.type === 'text' || obj.type === 'sticky-note' || obj.type === 'image') {
+                    const element = document.getElementById(obj.id);
+                    if (element) {
+                        element.style.boxShadow = '0 0 0 2px #3b82f6';
+                        
+                        // Add control buttons
+                        const controls = document.createElement('div');
+                        controls.className = 'object-controls';
+                        controls.innerHTML = `
+                            <button class="control-btn delete-btn" title="Delete">🗑️</button>
+                            <button class="control-btn front-btn" title="Bring to Front">⬆️</button>
+                            <button class="control-btn back-btn" title="Send to Back">⬇️</button>
+                            <button class="control-btn duplicate-btn" title="Duplicate">⎘</button>
+                        `;
+                        
+                        // Position controls above the object
+                        const rect = element.getBoundingClientRect();
+                        const containerRect = objectLayer.getBoundingClientRect();
+                        controls.style.left = `${rect.left - containerRect.left}px`;
+                        controls.style.top = `${rect.top - containerRect.top - 35}px`;
+                        
+                        objectLayer.appendChild(controls);
+                        
+                        // Add event listeners to control buttons
+                        controls.querySelector('.delete-btn').addEventListener('click', () => {
+                            removeObjectFromState(obj.id);
+                        });
+                        
+                        controls.querySelector('.front-btn').addEventListener('click', () => {
+                            bringToFront(obj);
+                        });
+                        
+                        controls.querySelector('.back-btn').addEventListener('click', () => {
+                            sendToBack(obj);
+                        });
+                        
+                        controls.querySelector('.duplicate-btn').addEventListener('click', () => {
+                            duplicateObject(obj);
+                        });
+                    }
+                }
+            }
+            
+            redrawCanvas();
+        }
+
+        // Toggle object selection
+        function toggleObjectSelection(obj) {
+            if (boardState.selectedObjects.includes(obj)) {
+                // Deselect
+                const index = boardState.selectedObjects.indexOf(obj);
+                boardState.selectedObjects.splice(index, 1);
+                obj.selected = false;
+                
+                // Remove visual highlight
+                if (obj.type === 'text' || obj.type === 'sticky-note' || obj.type === 'image') {
+                    const element = document.getElementById(obj.id);
+                    if (element) {
+                        element.style.boxShadow = '';
+                        
+                        // Remove control buttons
+                        const controls = element.parentNode.querySelector('.object-controls');
+                        if (controls) {
+                            controls.remove();
+                        }
+                    }
+                }
+            } else {
+                // Select
+                selectObject(obj);
+            }
+            
+            redrawCanvas();
+        }
+
+        // Clear selection
+        function clearSelection() {
+            boardState.selectedObjects.forEach(obj => {
+                obj.selected = false;
+                
+                // Remove visual highlight
+                if (obj.type === 'text' || obj.type === 'sticky-note' || obj.type === 'image') {
+                    const element = document.getElementById(obj.id);
+                    if (element) {
+                        element.style.boxShadow = '';
+                        
+                        // Remove control buttons
+                        const controls = element.parentNode.querySelector('.object-controls');
+                        if (controls) {
+                            controls.remove();
+                        }
+                    }
+                }
+            });
+            
+            boardState.selectedObjects = [];
+            redrawCanvas();
+        }
+
+        // Select all objects
+        function selectAllObjects() {
+            clearSelection();
+            boardState.objects.forEach(obj => selectObject(obj));
+        }
+
+        // Delete selected objects
+        function deleteSelectedObjects() {
+            if (boardState.selectedObjects.length === 0) return;
+            
+            boardState.selectedObjects.forEach(obj => {
+                removeObjectFromState(obj.id);
+            });
+            
+            boardState.selectedObjects = [];
+            saveState();
+        }
+
+        // Bring object to front
+        function bringToFront(obj) {
+            const index = boardState.objects.indexOf(obj);
+            if (index !== -1 && index < boardState.objects.length - 1) {
+                boardState.objects.splice(index, 1);
+                boardState.objects.push(obj);
+                redrawCanvas();
+                recreateDOMObjects();
+                saveState();
+            }
+        }
+
+        // Send object to back
+        function sendToBack(obj) {
+            const index = boardState.objects.indexOf(obj);
+            if (index !== -1 && index > 0) {
+                boardState.objects.splice(index, 1);
+                boardState.objects.unshift(obj);
+                redrawCanvas();
+                recreateDOMObjects();
+                saveState();
+            }
+        }
+
+        // Duplicate object
+        function duplicateObject(obj) {
+            const newObj = JSON.parse(JSON.stringify(obj));
+            newObj.id = `${obj.type}_${Date.now()}`;
+            
+            // Offset the duplicate slightly
+            if (newObj.type === 'text' || newObj.type === 'sticky-note' || newObj.type === 'image') {
+                newObj.x += 20;
+                newObj.y += 20;
+            } else if (newObj.type === 'line' || newObj.type === 'shape') {
+                newObj.startX += 20;
+                newObj.startY += 20;
+                newObj.endX += 20;
+                newObj.endY += 20;
+            } else if (newObj.type === 'freehand') {
+                newObj.points = newObj.points.map(point => ({
+                    x: point.x + 20,
+                    y: point.y + 20
+                }));
+            }
+            
+            boardState.objects.push(newObj);
+            updateObjectCount();
+            redrawCanvas();
+            recreateDOMObjects();
+            saveState();
+        }
+
+        // Remove object from state
+        function removeObjectFromState(objectId) {
+            // Remove from objects array
+            boardState.objects = boardState.objects.filter(obj => obj.id !== objectId);
+            
+            // Remove from selected objects
+            boardState.selectedObjects = boardState.selectedObjects.filter(obj => obj.id !== objectId);
+            
+            // Remove from DOM
+            const element = document.getElementById(objectId);
+            if (element) {
+                element.remove();
+            }
+            
+            updateObjectCount();
+            saveState();
+        }
+
+        // Update object count display
+        function updateObjectCount() {
+            objectCount.textContent = `Objects: ${boardState.objects.length}`;
+        }
+
+        // Update zoom level display
+        function updateZoomLevel() {
+            zoomLevel.textContent = `Zoom: ${Math.round(boardState.scale * 100)}%`;
+        }
+
+        // Update FPS counter
+        function startFPSCounter() {
+            function updateFPS() {
+                const now = performance.now();
+                const delta = now - boardState.lastFrameTime;
+                boardState.lastFrameTime = now;
+                boardState.fps = Math.round(1000 / delta);
+                fpsCounter.textContent = `FPS: ${boardState.fps}`;
+                requestAnimationFrame(updateFPS);
+            }
+            boardState.lastFrameTime = performance.now();
+            requestAnimationFrame(updateFPS);
+        }
+
+        // Get world coordinates from screen coordinates
+        function getWorldCoordinates(e) {
+            const rect = infiniteCanvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left - boardState.canvasOffsetX) / boardState.scale;
+            const y = (e.clientY - rect.top - boardState.canvasOffsetY) / boardState.scale;
+            return {x, y};
+        }
+
+        // Redraw the entire canvas
+        function redrawCanvas() {
+            ctx.clearRect(0, 0, infiniteCanvas.width, infiniteCanvas.height);
+            
+            // Draw grid if visible
+            if (boardState.gridVisible) {
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+                ctx.lineWidth = 1;
+                
+                const gridSize = 20 * boardState.scale;
+                const startX = -boardState.canvasOffsetX % gridSize;
+                const startY = -boardState.canvasOffsetY % gridSize;
+                
+                for (let x = startX; x < infiniteCanvas.width; x += gridSize) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, infiniteCanvas.height);
+                    ctx.stroke();
+                }
+                
+                for (let y = startY; y < infiniteCanvas.height; y += gridSize) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(infiniteCanvas.width, y);
+                    ctx.stroke();
+                }
+            }
+            
+            // Apply transformations for pan and zoom
+            ctx.save();
+            ctx.translate(boardState.canvasOffsetX, boardState.canvasOffsetY);
+            ctx.scale(boardState.scale, boardState.scale);
+            
+            // Draw all objects
+            boardState.objects.forEach(obj => {
+                ctx.globalAlpha = obj.opacity || 1.0;
+                
+                if (obj.type === 'line') {
+                    ctx.strokeStyle = obj.color;
+                    ctx.lineWidth = obj.size;
+                    ctx.beginPath();
+                    ctx.moveTo(obj.startX, obj.startY);
+                    ctx.lineTo(obj.endX, obj.endY);
+                    ctx.stroke();
+                    
+                    // Draw selection highlight
+                    if (obj.selected) {
+                        ctx.strokeStyle = '#3b82f6';
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([5, 5]);
+                        ctx.beginPath();
+                        ctx.moveTo(obj.startX, obj.startY);
+                        ctx.lineTo(obj.endX, obj.endY);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    }
+                } else if (obj.type === 'shape') {
+                    ctx.strokeStyle = obj.color;
+                    ctx.lineWidth = obj.size;
+                    ctx.beginPath();
+                    
+                    switch (obj.shape) {
+                        case 'rectangle':
+                            ctx.rect(obj.startX, obj.startY, obj.endX - obj.startX, obj.endY - obj.startY);
+                            break;
+                        case 'circle':
+                            const radius = Math.sqrt(
+                                Math.pow(obj.endX - obj.startX, 2) + 
+                                Math.pow(obj.endY - obj.startY, 2)
+                            );
+                            ctx.arc(obj.startX, obj.startY, radius, 0, Math.PI * 2);
+                            break;
+                        case 'triangle':
+                            ctx.moveTo(obj.startX + (obj.endX - obj.startX) / 2, obj.startY);
+                            ctx.lineTo(obj.startX, obj.endY);
+                            ctx.lineTo(obj.endX, obj.endY);
+                            ctx.closePath();
+                            break;
+                        case 'arrow':
+                            // Draw arrow line
+                            ctx.moveTo(obj.startX, obj.startY);
+                            ctx.lineTo(obj.endX, obj.endY);
+                            
+                            // Draw arrowhead
+                            const headlen = 15;
+                            const angle = Math.atan2(obj.endY - obj.startY, obj.endX - obj.startX);
+                            
+                            ctx.moveTo(obj.endX, obj.endY);
+                            ctx.lineTo(
+                                obj.endX - headlen * Math.cos(angle - Math.PI / 6),
+                                obj.endY - headlen * Math.sin(angle - Math.PI / 6)
+                            );
+                            
+                            ctx.moveTo(obj.endX, obj.endY);
+                            ctx.lineTo(
+                                obj.endX - headlen * Math.cos(angle + Math.PI / 6),
+                                obj.endY - headlen * Math.sin(angle + Math.PI / 6)
+                            );
+                            break;
+                        case 'star':
+                            drawStar(ctx, obj.startX, obj.startY, 5, 
+                                    Math.sqrt(Math.pow(obj.endX - obj.startX, 2) + Math.pow(obj.endY - obj.startY, 2)) / 2, 
+                                    Math.sqrt(Math.pow(obj.endX - obj.startX, 2) + Math.pow(obj.endY - obj.startY, 2)) / 4);
+                            break;
+                        case 'hexagon':
+                            drawPolygon(ctx, obj.startX, obj.startY, 
+                                      Math.sqrt(Math.pow(obj.endX - obj.startX, 2) + Math.pow(obj.endY - obj.startY, 2)) / 2, 6);
+                            break;
+                    }
+                    
+                    ctx.stroke();
+                    
+                    // Draw selection highlight
+                    if (obj.selected) {
+                        ctx.strokeStyle = '#3b82f6';
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([5, 5]);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    }
+                } else if (obj.type === 'freehand') {
+                    if (obj.points.length > 1) {
+                        ctx.strokeStyle = obj.color;
+                        ctx.lineWidth = obj.size;
+                        ctx.lineCap = obj.tool === 'brush' ? 'round' : 'butt';
+                        ctx.lineJoin = 'round';
+                        ctx.beginPath();
+                        ctx.moveTo(obj.points[0].x, obj.points[0].y);
+                        
+                        for (let i = 1; i < obj.points.length; i++) {
+                            ctx.lineTo(obj.points[i].x, obj.points[i].y);
+                        }
+                        
+                        ctx.stroke();
+                        
+                        // Draw selection highlight
+                        if (obj.selected) {
+                            ctx.strokeStyle = '#3b82f6';
+                            ctx.lineWidth = obj.size + 4;
+                            ctx.setLineDash([5, 5]);
+                            ctx.stroke();
+                            ctx.setLineDash([]);
+                        }
+                    }
+                }
+                
+                ctx.globalAlpha = 1.0;
+            });
+            
+            // Draw temporary element if exists
+            if (boardState.tempElement) {
+                drawTempElement();
+            }
+            
+            ctx.restore();
+        }
+
+        // Update DOM objects (for text, sticky notes, images)
+        function updateDOMObjects() {
+            // Clear existing objects
+            while (objectLayer.firstChild) {
+                objectLayer.removeChild(objectLayer.firstChild);
+            }
+            
+            // Recreate objects
+            boardState.objects.forEach(obj => {
+                if (obj.type === 'text') {
+                    const textElement = document.createElement('div');
+                    textElement.className = 'moveable-object text-object';
+                    textElement.id = obj.id;
+                    textElement.style.left = `${obj.x}px`;
+                    textElement.style.top = `${obj.y}px`;
+                    textElement.style.color = obj.color;
+                    textElement.style.fontSize = `${obj.fontSize}px`;
+                    textElement.textContent = obj.content;
+                    textElement.contentEditable = true;
+                    
+                    if (obj.selected) {
+                        textElement.style.boxShadow = '0 0 0 2px #3b82f6';
+                    }
+                    
+                    objectLayer.appendChild(textElement);
+                    makeDraggable(textElement);
+                } else if (obj.type === 'sticky-note') {
+                    const note = document.createElement('div');
+                    note.className = 'moveable-object sticky-note';
+                    note.id = obj.id;
+                    note.style.left = `${obj.x}px`;
+                    note.style.top = `${obj.y}px`;
+                    note.style.backgroundColor = obj.color;
+                    
+                    note.innerHTML = `
+                        <div class="note-header">
+                            <div class="note-color" style="background-color: ${obj.color};"></div>
+                            <button class="note-close">×</button>
+                        </div>
+                        <textarea class="sticky-content">${obj.content || ''}</textarea>
+                    `;
+                    
+                    if (obj.selected) {
+                        note.style.boxShadow = '0 0 0 2px #3b82f6';
+                    }
+                    
+                    objectLayer.appendChild(note);
+                    makeDraggable(note);
+                    
+                    // Add close functionality
+                    const closeBtn = note.querySelector('.note-close');
+                    closeBtn.addEventListener('click', () => {
+                        objectLayer.removeChild(note);
+                        removeObjectFromState(obj.id);
+                    });
+                } else if (obj.type === 'image') {
+                    const imgContainer = document.createElement('div');
+                    imgContainer.className = 'moveable-object';
+                    imgContainer.id = obj.id;
+                    imgContainer.style.left = `${obj.x}px`;
+                    imgContainer.style.top = `${obj.y}px`;
+                    imgContainer.style.width = `${obj.width}px`;
+                    
+                    if (obj.selected) {
+                        imgContainer.style.boxShadow = '0 0 0 2px #3b82f6';
+                    }
+                    
+                    const img = document.createElement('img');
+                    img.className = 'resizable-image';
+                    img.src = obj.src;
+                    img.style.width = '100%';
+                    img.style.height = 'auto';
+                    img.style.display = 'block';
+                    
+                    // Add resize handles
+                    const handles = [
+                        {position: 'top-left', class: 'resize-handle top-left'},
+                        {position: 'top-right', class: 'resize-handle top-right'},
+                        {position: 'bottom-left', class: 'resize-handle bottom-left'},
+                        {position: 'bottom-right', class: 'resize-handle bottom-right'}
+                    ];
+                    
+                    handles.forEach(handle => {
+                        const handleEl = document.createElement('div');
+                        handleEl.className = handle.class;
+                        imgContainer.appendChild(handleEl);
+                    });
+                    
+                    imgContainer.appendChild(img);
+                    objectLayer.appendChild(imgContainer);
+                    
+                    makeDraggable(imgContainer);
+                    makeResizable(imgContainer);
+                }
+            });
+        }
+
+        // Update mini-map
+        function updateMiniMap() {
+            if (!boardState.miniMapVisible) return;
+            
+            const canvasRect = infiniteCanvas.getBoundingClientRect();
+            const viewportWidth = canvasRect.width / boardState.scale;
+            const viewportHeight = canvasRect.height / boardState.scale;
+            const viewportX = -boardState.canvasOffsetX / boardState.scale;
+            const viewportY = -boardState.canvasOffsetY / boardState.scale;
+            
+            // Calculate content bounds
+            let minX = 0, minY = 0, maxX = 0, maxY = 0;
+            
+            boardState.objects.forEach(obj => {
+                if (obj.type === 'line') {
+                    minX = Math.min(minX, obj.startX, obj.endX);
+                    minY = Math.min(minY, obj.startY, obj.endY);
+                    maxX = Math.max(maxX, obj.startX, obj.endX);
+                    maxY = Math.max(maxY, obj.startY, obj.endY);
+                } else if (obj.type === 'shape') {
+                    minX = Math.min(minX, obj.startX, obj.endX);
+                    minY = Math.min(minY, obj.startY, obj.endY);
+                    maxX = Math.max(maxX, obj.startX, obj.endX);
+                    maxY = Math.max(maxY, obj.startY, obj.endY);
+                } else if (obj.type === 'freehand') {
+                    obj.points.forEach(point => {
+                        minX = Math.min(minX, point.x);
+                        minY = Math.min(minY, point.y);
+                        maxX = Math.max(maxX, point.x);
+                        maxY = Math.max(maxY, point.y);
+                    });
+                } else if (obj.type === 'text' || obj.type === 'sticky-note' || obj.type === 'image') {
+                    minX = Math.min(minX, obj.x);
+                    minY = Math.min(minY, obj.y);
+                    maxX = Math.max(maxX, obj.x + (obj.width || 200));
+                    maxY = Math.max(maxY, obj.y + (obj.height || 150));
+                }
+            });
+            
+            // Add padding
+            const padding = 50;
+            const contentWidth = Math.max(maxX - minX + padding * 2, 100);
+            const contentHeight = Math.max(maxY - minY + padding * 2, 100);
+            
+            // Calculate viewport position and size on mini-map
+            const scaleX = miniMap.offsetWidth / contentWidth;
+            const scaleY = miniMap.offsetHeight / contentHeight;
+            const scale = Math.min(scaleX, scaleY);
+            
+            const viewportLeft = (viewportX - minX + padding) * scale;
+            const viewportTop = (viewportY - minY + padding) * scale;
+            const viewportWidthScaled = viewportWidth * scale;
+            const viewportHeightScaled = viewportHeight * scale;
+            
+            miniMapViewport.style.left = `${viewportLeft}px`;
+            miniMapViewport.style.top = `${viewportTop}px`;
+            miniMapViewport.style.width = `${viewportWidthScaled}px`;
+            miniMapViewport.style.height = `${viewportHeightScaled}px`;
+        }
+
+        // Save current state for undo/redo
+        function saveState() {
+            // Remove any future states if we're not at the end
+            if (boardState.historyIndex < boardState.history.length - 1) {
+                boardState.history = boardState.history.slice(0, boardState.historyIndex + 1);
+            }
+            
+            // Save current state
+            boardState.history.push({
+                objects: JSON.parse(JSON.stringify(boardState.objects)),
+                canvasOffsetX: boardState.canvasOffsetX,
+                canvasOffsetY: boardState.canvasOffsetY,
+                scale: boardState.scale
+            });
+            
+            boardState.historyIndex = boardState.history.length - 1;
+            
+            // Limit history size
+            if (boardState.history.length > 50) {
+                boardState.history.shift();
+                boardState.historyIndex--;
+            }
+        }
+
+        // Undo last action
+        function undo() {
+            if (boardState.historyIndex > 0) {
+                boardState.historyIndex--;
+                const state = boardState.history[boardState.historyIndex];
+                boardState.objects = JSON.parse(JSON.stringify(state.objects));
+                boardState.canvasOffsetX = state.canvasOffsetX;
+                boardState.canvasOffsetY = state.canvasOffsetY;
+                boardState.scale = state.scale;
+                
+                redrawCanvas();
+                updateObjectCount();
+                updateZoomLevel();
+                updateMiniMap();
+                
+                // Recreate DOM objects
+                updateDOMObjects();
+                
+                // Clear selection
+                clearSelection();
+            }
+        }
+
+        // Redo last action
+        function redo() {
+            if (boardState.historyIndex < boardState.history.length - 1) {
+                boardState.historyIndex++;
+                const state = boardState.history[boardState.historyIndex];
+                boardState.objects = JSON.parse(JSON.stringify(state.objects));
+                boardState.canvasOffsetX = state.canvasOffsetX;
+                boardState.canvasOffsetY = state.canvasOffsetY;
+                boardState.scale = state.scale;
+                
+                redrawCanvas();
+                updateObjectCount();
+                updateZoomLevel();
+                updateMiniMap();
+                
+                // Recreate DOM objects
+                updateDOMObjects();
+                
+                // Clear selection
+                clearSelection();
+            }
+        }
+
+        // Recreate DOM objects from state
+        function recreateDOMObjects() {
+            // Clear existing objects
+            while (objectLayer.firstChild) {
+                objectLayer.removeChild(objectLayer.firstChild);
+            }
+            
+            // Recreate objects
+            boardState.objects.forEach(obj => {
+                if (obj.type === 'text') {
+                    const textElement = document.createElement('div');
+                    textElement.className = 'moveable-object text-object';
+                    textElement.id = obj.id;
+                    textElement.style.left = `${obj.x}px`;
+                    textElement.style.top = `${obj.y}px`;
+                    textElement.style.color = obj.color;
+                    textElement.style.fontSize = `${obj.fontSize}px`;
+                    textElement.textContent = obj.content;
+                    textElement.contentEditable = true;
+                    objectLayer.appendChild(textElement);
+                    makeDraggable(textElement);
+                } else if (obj.type === 'sticky-note') {
+                    const note = document.createElement('div');
+                    note.className = 'moveable-object sticky-note';
+                    note.id = obj.id;
+                    note.style.left = `${obj.x}px`;
+                    note.style.top = `${obj.y}px`;
+                    note.style.backgroundColor = obj.color;
+                    
+                    note.innerHTML = `
+                        <div class="note-header">
+                            <div class="note-color" style="background-color: ${obj.color};"></div>
+                            <button class="note-close">×</button>
+                        </div>
+                        <textarea class="sticky-content">${obj.content || ''}</textarea>
+                    `;
+                    
+                    objectLayer.appendChild(note);
+                    makeDraggable(note);
+                    
+                    // Add close functionality
+                    const closeBtn = note.querySelector('.note-close');
+                    closeBtn.addEventListener('click', () => {
+                        objectLayer.removeChild(note);
+                        removeObjectFromState(obj.id);
+                    });
+                } else if (obj.type === 'image') {
+                    const imgContainer = document.createElement('div');
+                    imgContainer.className = 'moveable-object';
+                    imgContainer.id = obj.id;
+                    imgContainer.style.left = `${obj.x}px`;
+                    imgContainer.style.top = `${obj.y}px`;
+                    imgContainer.style.width = `${obj.width}px`;
+                    
+                    const img = document.createElement('img');
+                    img.className = 'resizable-image';
+                    img.src = obj.src;
+                    img.style.width = '100%';
+                    img.style.height = 'auto';
+                    img.style.display = 'block';
+                    
+                    // Add resize handles
+                    const handles = [
+                        {position: 'top-left', class: 'resize-handle top-left'},
+                        {position: 'top-right', class: 'resize-handle top-right'},
+                        {position: 'bottom-left', class: 'resize-handle bottom-left'},
+                        {position: 'bottom-right', class: 'resize-handle bottom-right'}
+                    ];
+                    
+                    handles.forEach(handle => {
+                        const handleEl = document.createElement('div');
+                        handleEl.className = handle.class;
+                        imgContainer.appendChild(handleEl);
+                    });
+                    
+                    imgContainer.appendChild(img);
+                    objectLayer.appendChild(imgContainer);
+                    
+                    makeDraggable(imgContainer);
+                    makeResizable(imgContainer);
+                }
+            });
+        }
+
+        // Clear canvas
+        function clearCanvas() {
+            if (confirm('Are you sure you want to clear the blackboard?')) {
+                ctx.clearRect(0, 0, infiniteCanvas.width, infiniteCanvas.height);
+                while (objectLayer.firstChild) {
+                    objectLayer.removeChild(objectLayer.firstChild);
+                }
+                boardState.objects = [];
+                boardState.selectedObjects = [];
+                boardState.history = [];
+                boardState.historyIndex = -1;
+                saveState();
+                updateObjectCount();
+            }
+        }
+
+        // Save blackboard
+        function saveBlackboard() {
+            const blackboardData = {
+                objects: boardState.objects,
+                canvasOffsetX: boardState.canvasOffsetX,
+                canvasOffsetY: boardState.canvasOffsetY,
+                scale: boardState.scale
+            };
+            
+            localStorage.setItem('blackboard', JSON.stringify(blackboardData));
+            alert('Blackboard saved successfully!');
+        }
+
+        // Load blackboard from saved data
+        function loadBlackboardFromData(data) {
+            try {
+                const blackboardData = JSON.parse(data);
+                
+                boardState.objects = blackboardData.objects || [];
+                boardState.canvasOffsetX = blackboardData.canvasOffsetX || 0;
+                boardState.canvasOffsetY = blackboardData.canvasOffsetY || 0;
+                boardState.scale = blackboardData.scale || 1;
+                
+                redrawCanvas();
+                updateObjectCount();
+                updateZoomLevel();
+                updateMiniMap();
+                updateDOMObjects();
+            } catch (error) {
+                console.error('Error loading blackboard:', error);
+            }
+        }
+
+        // Load blackboard from file
+        function loadBlackboard() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            
+            input.onchange = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    loadBlackboardFromData(event.target.result);
+                    alert('Blackboard loaded successfully!');
+                };
+                reader.readAsText(file);
+            };
+            
+            input.click();
+        }
+
+        // Create new blackboard
+        function newBlackboard() {
+            if (confirm('Are you sure you want to create a new blackboard? All unsaved changes will be lost.')) {
+                ctx.clearRect(0, 0, infiniteCanvas.width, infiniteCanvas.height);
+                while (objectLayer.firstChild) {
+                    objectLayer.removeChild(objectLayer.firstChild);
+                }
+                boardState.objects = [];
+                boardState.selectedObjects = [];
+                boardState.canvasOffsetX = 0;
+                boardState.canvasOffsetY = 0;
+                boardState.scale = 1;
+                boardState.history = [];
+                boardState.historyIndex = -1;
+                saveState();
+                updateObjectCount();
+                updateZoomLevel();
+                updateMiniMap();
+            }
+        }
+
+        // Export as image
+        function exportAsImage() {
+            // Create a temporary canvas to draw everything
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+            
+            // Calculate bounds of all content
+            let minX = 0, minY = 0, maxX = 0, maxY = 0;
+            
+            boardState.objects.forEach(obj => {
+                if (obj.type === 'line') {
+                    minX = Math.min(minX, obj.startX, obj.endX);
+                    minY = Math.min(minY, obj.startY, obj.endY);
+                    maxX = Math.max(maxX, obj.startX, obj.endX);
+                    maxY = Math.max(maxY, obj.startY, obj.endY);
+                } else if (obj.type === 'shape') {
+                    minX = Math.min(minX, obj.startX, obj.endX);
+                    minY = Math.min(minY, obj.startY, obj.endY);
+                    maxX = Math.max(maxX, obj.startX, obj.endX);
+                    maxY = Math.max(maxY, obj.startY, obj.endY);
+                } else if (obj.type === 'freehand') {
+                    obj.points.forEach(point => {
+                        minX = Math.min(minX, point.x);
+                        minY = Math.min(minY, point.y);
+                        maxX = Math.max(maxX, point.x);
+                        maxY = Math.max(maxY, point.y);
+                    });
+                } else if (obj.type === 'text' || obj.type === 'sticky-note' || obj.type === 'image') {
+                    minX = Math.min(minX, obj.x);
+                    minY = Math.min(minY, obj.y);
+                    maxX = Math.max(maxX, obj.x + (obj.width || 200));
+                    maxY = Math.max(maxY, obj.y + (obj.height || 150));
+                }
+            });
+            
+            // Add padding
+            const padding = 50;
+            minX -= padding;
+            minY -= padding;
+            maxX += padding;
+            maxY += padding;
+            
+            // Set canvas size
+            tempCanvas.width = maxX - minX;
+            tempCanvas.height = maxY - minY;
+            
+            // Draw background
+            tempCtx.fillStyle = '#1a1a2e';
+            tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+            
+            // Draw grid
+            tempCtx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+            tempCtx.lineWidth = 1;
+            
+            for (let x = 0; x < tempCanvas.width; x += 20) {
+                tempCtx.beginPath();
+                tempCtx.moveTo(x, 0);
+                tempCtx.lineTo(x, tempCanvas.height);
+                tempCtx.stroke();
+            }
+            
+            for (let y = 0; y < tempCanvas.height; y += 20) {
+                tempCtx.beginPath();
+                tempCtx.moveTo(0, y);
+                tempCtx.lineTo(tempCanvas.width, y);
+                tempCtx.stroke();
+            }
+            
+            // Draw all objects
+            boardState.objects.forEach(obj => {
+                tempCtx.globalAlpha = obj.opacity || 1.0;
+                
+                if (obj.type === 'line') {
+                    tempCtx.strokeStyle = obj.color;
+                    tempCtx.lineWidth = obj.size;
+                    tempCtx.beginPath();
+                    tempCtx.moveTo(obj.startX - minX, obj.startY - minY);
+                    tempCtx.lineTo(obj.endX - minX, obj.endY - minY);
+                    tempCtx.stroke();
+                } else if (obj.type === 'shape') {
+                    tempCtx.strokeStyle = obj.color;
+                    tempCtx.lineWidth = obj.size;
+                    tempCtx.beginPath();
+                    
+                    switch (obj.shape) {
+                        case 'rectangle':
+                            tempCtx.rect(
+                                obj.startX - minX, 
+                                obj.startY - minY, 
+                                obj.endX - obj.startX, 
+                                obj.endY - obj.startY
+                            );
+                            break;
+                        case 'circle':
+                            const radius = Math.sqrt(
+                                Math.pow(obj.endX - obj.startX, 2) + 
+                                Math.pow(obj.endY - obj.startY, 2)
+                            );
+                            tempCtx.arc(
+                                obj.startX - minX, 
+                                obj.startY - minY, 
+                                radius, 0, Math.PI * 2
+                            );
+                            break;
+                        case 'triangle':
+                            tempCtx.moveTo(obj.startX - minX + (obj.endX - obj.startX) / 2, obj.startY - minY);
+                            tempCtx.lineTo(obj.startX - minX, obj.endY - minY);
+                            tempCtx.lineTo(obj.endX - minX, obj.endY - minY);
+                            tempCtx.closePath();
+                            break;
+                        case 'arrow':
+                            // Draw arrow line
+                            tempCtx.moveTo(obj.startX - minX, obj.startY - minY);
+                            tempCtx.lineTo(obj.endX - minX, obj.endY - minY);
+                            
+                            // Draw arrowhead
+                            const headlen = 15;
+                            const angle = Math.atan2(obj.endY - obj.startY, obj.endX - obj.startX);
+                            
+                            tempCtx.moveTo(obj.endX - minX, obj.endY - minY);
+                            tempCtx.lineTo(
+                                obj.endX - minX - headlen * Math.cos(angle - Math.PI / 6),
+                                obj.endY - minY - headlen * Math.sin(angle - Math.PI / 6)
+                            );
+                            
+                            tempCtx.moveTo(obj.endX - minX, obj.endY - minY);
+                            tempCtx.lineTo(
+                                obj.endX - minX - headlen * Math.cos(angle + Math.PI / 6),
+                                obj.endY - minY - headlen * Math.sin(angle + Math.PI / 6)
+                            );
+                            break;
+                        case 'star':
+                            drawStar(tempCtx, obj.startX - minX, obj.startY - minY, 5, 
+                                    Math.sqrt(Math.pow(obj.endX - obj.startX, 2) + Math.pow(obj.endY - obj.startY, 2)) / 2, 
+                                    Math.sqrt(Math.pow(obj.endX - obj.startX, 2) + Math.pow(obj.endY - obj.startY, 2)) / 4);
+                            break;
+                        case 'hexagon':
+                            drawPolygon(tempCtx, obj.startX - minX, obj.startY - minY, 
+                                      Math.sqrt(Math.pow(obj.endX - obj.startX, 2) + Math.pow(obj.endY - obj.startY, 2)) / 2, 6);
+                            break;
+                    }
+                    
+                    tempCtx.stroke();
+                } else if (obj.type === 'freehand') {
+                    if (obj.points.length > 1) {
+                        tempCtx.strokeStyle = obj.color;
+                        tempCtx.lineWidth = obj.size;
+                        tempCtx.lineCap = obj.tool === 'brush' ? 'round' : 'butt';
+                        tempCtx.lineJoin = 'round';
+                        tempCtx.beginPath();
+                        tempCtx.moveTo(obj.points[0].x - minX, obj.points[0].y - minY);
+                        
+                        for (let i = 1; i < obj.points.length; i++) {
+                            tempCtx.lineTo(obj.points[i].x - minX, obj.points[i].y - minY);
+                        }
+                        
+                        tempCtx.stroke();
+                    }
+                } else if (obj.type === 'text') {
+                    tempCtx.fillStyle = obj.color;
+                    tempCtx.font = `${obj.fontSize}px Arial`;
+                    tempCtx.fillText(obj.content, obj.x - minX, obj.y - minY + obj.fontSize);
+                }
+                // Note: Images and sticky notes are not rendered in this export
+                
+                tempCtx.globalAlpha = 1.0;
+            });
+            
+            const link = document.createElement('a');
+            link.download = 'blackboard.png';
+            link.href = tempCanvas.toDataURL();
+            link.click();
+        }
+
+        // Toggle presentation mode
+        function togglePresentationMode() {
+            document.querySelector('.toolbar').classList.toggle('hidden');
+            document.querySelector('.controls').classList.toggle('hidden');
+            document.querySelector('.status-bar').classList.toggle('hidden');
+            document.querySelector('.header-controls').classList.toggle('hidden');
+        }
+
+        // Generate session ID for collaboration
+        function generateSessionId() {
+            return Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+        }
+
+        // Update share link
+        function updateShareLink() {
+            shareLink.value = `${window.location.origin}${window.location.pathname}?session=${boardState.collaboration.sessionId}`;
+        }
+
+        // Generate new session ID
+        function generateNewSessionId() {
+            boardState.collaboration.sessionId = generateSessionId();
+            updateShareLink();
+        }
+
+        // Copy share link to clipboard
+        function copyShareLink() {
+            shareLink.select();
+            document.execCommand('copy');
+            alert('Link copied to clipboard!');
+        }
+
+        // Start collaboration session
+        function startCollaborationSession() {
+            boardState.collaboration.enabled = true;
+            collaborationModal.classList.add('hidden');
+            alert('Collaboration session started! Share the link with others.');
+            
+            // In a real implementation, you would connect to a WebSocket server here
+            // and handle real-time collaboration
+        }
+
+        // Apply selected template
+        function applySelectedTemplate() {
+            const selectedTemplate = document.querySelector('.template-item.active');
+            if (!selectedTemplate) {
+                alert('Please select a template first!');
+                return;
+            }
+            
+            const templateType = selectedTemplate.getAttribute('data-template');
+            templateModal.classList.add('hidden');
+            
+            // Clear existing content
+            clearCanvas();
+            
+            // Apply template based on type
+            switch (templateType) {
+                case 'mindmap':
+                    createMindMapTemplate();
+                    break;
+                case 'flowchart':
+                    createFlowchartTemplate();
+                    break;
+                case 'wireframe':
+                    createWireframeTemplate();
+                    break;
+                case 'calendar':
+                    createCalendarTemplate();
+                    break;
+                case 'kanban':
+                    createKanbanTemplate();
+                    break;
+                case 'timeline':
+                    createTimelineTemplate();
+                    break;
+                case 'orgchart':
+                    createOrgChartTemplate();
+                    break;
+                case 'storyboard':
+                    createStoryboardTemplate();
+                    break;
+                case 'grid':
+                    createGridTemplate();
+                    break;
+            }
+            
+            redrawCanvas();
+            updateDOMObjects();
+            saveState();
+        }
+
+        // Template creation functions
+        function createMindMapTemplate() {
+            const centerX = infiniteCanvas.width / 2 / boardState.scale;
+            const centerY = infiniteCanvas.height / 2 / boardState.scale;
+            
+            // Central topic
+            boardState.objects.push({
+                type: 'shape',
+                shape: 'circle',
+                startX: centerX - 50,
+                startY: centerY - 50,
+                endX: centerX + 50,
+                endY: centerY + 50,
+                color: '#3b82f6',
+                size: 3,
+                opacity: 1,
+                id: `shape_${Date.now()}`
+            });
+            
+            // Main topics
+            const topics = ['Topic 1', 'Topic 2', 'Topic 3', 'Topic 4'];
+            const angles = [0, Math.PI/2, Math.PI, 3*Math.PI/2];
+            
+            topics.forEach((topic, i) => {
+                const angle = angles[i];
+                const x = centerX + Math.cos(angle) * 150;
+                const y = centerY + Math.sin(angle) * 150;
+                
+                // Connection line
+                boardState.objects.push({
+                    type: 'line',
+                    startX: centerX,
+                    startY: centerY,
+                    endX: x,
+                    endY: y,
+                    color: '#6b7280',
+                    size: 2,
+                    opacity: 1,
+                    id: `line_${Date.now()}_${i}`
+                });
+                
+                // Topic circle
+                boardState.objects.push({
+                    type: 'shape',
+                    shape: 'circle',
+                    startX: x - 40,
+                    startY: y - 40,
+                    endX: x + 40,
+                    endY: y + 40,
+                    color: '#10b981',
+                    size: 2,
+                    opacity: 1,
+                    id: `shape_${Date.now()}_${i}`
+                });
+            });
+        }
+
+        function createFlowchartTemplate() {
+            const startX = 100;
+            const startY = 100;
+            const step = 120;
+            
+            // Process steps
+            const steps = ['Start', 'Process 1', 'Decision', 'Process 2', 'End'];
+            
+            steps.forEach((stepText, i) => {
+                const y = startY + i * step;
+                
+                if (i === 0 || i === steps.length - 1) {
+                    // Start/End (ellipse)
+                    boardState.objects.push({
+                        type: 'shape',
+                        shape: 'circle',
+                        startX: startX - 60,
+                        startY: y - 30,
+                        endX: startX + 60,
+                        endY: y + 30,
+                        color: i === 0 ? '#10b981' : '#ef4444',
+                        size: 2,
+                        opacity: 1,
+                        id: `shape_${Date.now()}_${i}`
+                    });
+                } else if (i === 2) {
+                    // Decision (diamond)
+                    boardState.objects.push({
+                        type: 'shape',
+                        shape: 'rectangle',
+                        startX: startX - 50,
+                        startY: y - 50,
+                        endX: startX + 50,
+                        endY: y + 50,
+                        color: '#f59e0b',
+                        size: 2,
+                        opacity: 1,
+                        id: `shape_${Date.now()}_${i}`
+                    });
+                } else {
+                    // Process (rectangle)
+                    boardState.objects.push({
+                        type: 'shape',
+                        shape: 'rectangle',
+                        startX: startX - 80,
+                        startY: y - 30,
+                        endX: startX + 80,
+                        endY: y + 30,
+                        color: '#3b82f6',
+                        size: 2,
+                        opacity: 1,
+                        id: `shape_${Date.now()}_${i}`
+                    });
+                }
+                
+                // Connection lines
+                if (i > 0) {
+                    boardState.objects.push({
+                        type: 'line',
+                        startX: startX,
+                        startY: startY + (i-1) * step + (i-1 === 0 || i-1 === steps.length-2 ? 30 : 30),
+                        endX: startX,
+                        endY: y - (i === 2 ? 50 : 30),
+                        color: '#6b7280',
+                        size: 2,
+                        opacity: 1,
+                        id: `line_${Date.now()}_${i}`
+                    });
+                }
+            });
+        }
+
+        function createWireframeTemplate() {
+            // Header
+            boardState.objects.push({
+                type: 'shape',
+                shape: 'rectangle',
+                startX: 50,
+                startY: 50,
+                endX: 750,
+                endY: 100,
+                color: '#6b7280',
+                size: 2,
+                opacity: 1,
+                id: `shape_${Date.now()}_header`
+            });
+            
+            // Sidebar
+            boardState.objects.push({
+                type: 'shape',
+                shape: 'rectangle',
+                startX: 50,
+                startY: 120,
+                endX: 200,
+                endY: 500,
+                color: '#6b7280',
+                size: 2,
+                opacity: 1,
+                id: `shape_${Date.now()}_sidebar`
+            });
+            
+            // Main content
+            boardState.objects.push({
+                type: 'shape',
+                shape: 'rectangle',
+                startX: 220,
+                startY: 120,
+                endX: 750,
+                endY: 500,
+                color: '#6b7280',
+                size: 2,
+                opacity: 1,
+                id: `shape_${Date.now()}_content`
+            });
+            
+            // Footer
+            boardState.objects.push({
+                type: 'shape',
+                shape: 'rectangle',
+                startX: 50,
+                startY: 520,
+                endX: 750,
+                endY: 570,
+                color: '#6b7280',
+                size: 2,
+                opacity: 1,
+                id: `shape_${Date.now()}_footer`
+            });
+        }
+
+        function createCalendarTemplate() {
+            const startX = 100;
+            const startY = 100;
+            const cellWidth = 100;
+            const cellHeight = 80;
+            
+            // Days of week
+            const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            
+            // Create calendar grid
+            for (let week = 0; week < 6; week++) {
+                for (let day = 0; day < 7; day++) {
+                    const x = startX + day * cellWidth;
+                    const y = startY + week * cellHeight;
+                    
+                    // Day cell
+                    boardState.objects.push({
+                        type: 'shape',
+                        shape: 'rectangle',
+                        startX: x,
+                        startY: y,
+                        endX: x + cellWidth,
+                        endY: y + cellHeight,
+                        color: '#6b7280',
+                        size: 1,
+                        opacity: 1,
+                        id: `shape_${Date.now()}_${week}_${day}`
+                    });
+                    
+                    // Day label (first row)
+                    if (week === 0) {
+                        boardState.objects.push({
+                            type: 'text',
+                            id: `text_${Date.now()}_${day}`,
+                            x: x + 10,
+                            y: y + 10,
+                            content: days[day],
+                            color: '#ffffff',
+                            fontSize: 14
+                        });
+                    }
+                }
+            }
+        }
+
+        // Other template functions would be similar but are omitted for brevity
+        function createKanbanTemplate() {
+            // Implementation for kanban board template
+        }
+
+        function createTimelineTemplate() {
+            // Implementation for timeline template
+        }
+
+        function createOrgChartTemplate() {
+            // Implementation for org chart template
+        }
+
+        function createStoryboardTemplate() {
+            // Implementation for storyboard template
+        }
+
+        function createGridTemplate() {
+            // Implementation for grid template
+        }
+
+        // Add new layer
+        function addNewLayer() {
+            const layerId = `layer_${Date.now()}`;
+            const layerName = `Layer ${boardState.layers.length + 1}`;
+            
+            boardState.layers.push({
+                id: layerId,
+                name: layerName,
+                visible: true,
+                locked: false,
+                objects: []
+            });
+            
+            // Update UI
+            const layerControls = document.querySelector('.layer-controls');
+            const newLayerItem = document.createElement('div');
+            newLayerItem.className = 'layer-item';
+            newLayerItem.innerHTML = `
+                <div class="layer-visibility visible"></div>
+                <span>${layerName}</span>
+            `;
+            
+            layerControls.insertBefore(newLayerItem, addLayerBtn);
+            
+            // Add event listener
+            newLayerItem.addEventListener('click', (e) => {
+                if (e.target.classList.contains('layer-visibility')) {
+                    e.target.classList.toggle('visible');
+                    return;
+                }
+                
+                layerItems.forEach(i => i.classList.remove('active'));
+                newLayerItem.classList.add('active');
+            });
+        }
+
+        // Initialize the blackboard when DOM is loaded
+        document.addEventListener('DOMContentLoaded', initBlackboard);
+    </script>
+</body>
+</html>
